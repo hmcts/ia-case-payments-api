@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCase;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition;
+import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.JourneyType;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.ccd.CaseDetails;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.ccd.callback.Callback;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.fee.Fee;
@@ -26,6 +27,8 @@ import uk.gov.hmcts.reform.iacasepaymentsapi.infrastructure.clients.ServiceReque
 import uk.gov.hmcts.reform.iacasepaymentsapi.infrastructure.security.RequestUserAccessTokenProvider;
 import uk.gov.hmcts.reform.iacasepaymentsapi.infrastructure.security.SystemTokenGenerator;
 import uk.gov.hmcts.reform.iacasepaymentsapi.infrastructure.service.exceptions.PaymentServiceRequestException;
+
+import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.JOURNEY_TYPE;
 
 @Service
 @Slf4j
@@ -78,7 +81,7 @@ public class ServiceRequestService {
                 userAuth,
                 serviceAuth,
                 ServiceRequestRequest.builder()
-                    .callBackUrl(callBackUrl)
+                    .callBackUrl(isAipJourney(asylumCase) ? callBackUrl : "")
                     .casePaymentRequest(
                         CasePaymentRequestDto.builder()
                             .action(PAYMENT_ACTION)
@@ -172,4 +175,11 @@ public class ServiceRequestService {
         return paymentGroup.getFees().stream()
             .anyMatch(feeDto -> fee.getCode().equals(feeDto.getCode()));
     }
+
+    private boolean isAipJourney(AsylumCase asylumCase) {
+        return asylumCase.read(JOURNEY_TYPE, JourneyType.class)
+            .map(journeyType -> journeyType == JourneyType.AIP)
+            .orElse(false);
+    }
+
 }
