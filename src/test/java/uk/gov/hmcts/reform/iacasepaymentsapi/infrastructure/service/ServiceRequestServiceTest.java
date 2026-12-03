@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.iacasepaymentsapi.infrastructure.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -154,7 +153,7 @@ class ServiceRequestServiceTest {
     }
 
     @Test
-    void should_create_request_for_service_request_without_callback_url_for_aip_journey() {
+    void should_create_request_for_service_request_with_callback_url_for_aip_journey() {
         when(callback.getCaseDetails()).thenReturn(caseDetails);
         when(caseDetails.getCaseData()).thenReturn(asylumCase);
         when(asylumCase.read(AsylumCaseDefinition.APPELLANT_GIVEN_NAMES, String.class))
@@ -181,7 +180,7 @@ class ServiceRequestServiceTest {
                                                                  serviceRequestRequestArgumentCaptor.capture());
 
         ServiceRequestRequest actual = serviceRequestRequestArgumentCaptor.getValue();
-        assertNull(actual.getCallBackUrl());
+        assertEquals(CALLBACK_URL, actual.getCallBackUrl());
         assertEquals("payment", actual.getCasePaymentRequest().getAction());
         assertEquals("Name Surname", actual.getCasePaymentRequest().getResponsibleParty());
     }

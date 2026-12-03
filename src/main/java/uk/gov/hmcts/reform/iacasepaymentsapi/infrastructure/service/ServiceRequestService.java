@@ -82,7 +82,7 @@ public class ServiceRequestService {
                 userAuth,
                 serviceAuth,
                 ServiceRequestRequest.builder()
-                    .callBackUrl(isAipJourney(asylumCase) ? null : callBackUrl)
+                    .callBackUrl(callBackUrl)
                     .casePaymentRequest(
                         CasePaymentRequestDto.builder()
                             .action(PAYMENT_ACTION)
@@ -175,12 +175,6 @@ public class ServiceRequestService {
         }
         return paymentGroup.getFees().stream()
             .anyMatch(feeDto -> fee.getCode().equals(feeDto.getCode()));
-    }
-
-    private boolean isAipJourney(AsylumCase asylumCase) {
-        return asylumCase.read(JOURNEY_TYPE, JourneyType.class)
-            .map(journeyType -> journeyType == JourneyType.AIP)
-            .orElse(false);
     }
 
 }

@@ -98,8 +98,7 @@ class CcdDataServiceTest {
                 systemTokenGenerator,
                 systemUserProvider,
                 serviceAuthorization,
-                s2STokenValidator,
-                false
+                s2STokenValidator
             );
         setupCommonMocks();
     }
