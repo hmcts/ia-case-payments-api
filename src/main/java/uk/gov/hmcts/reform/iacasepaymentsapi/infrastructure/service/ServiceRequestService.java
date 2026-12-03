@@ -75,7 +75,8 @@ public class ServiceRequestService {
 
         ServiceRequestResponse serviceRequestResponse;
         // TODO: Delete logs
-        log.info("Calling Payment Service Request API for case reference {}", ccdCaseReferenceNumber);
+        log.info("Calling Service Request API to create SR for case reference {}, journeyType: {}",
+                 ccdCaseReferenceNumber, asylumCase.read(JOURNEY_TYPE, JourneyType.class).orElse(null));
         try {
             serviceRequestResponse = serviceRequestApi.createServiceRequest(
                 userAuth,
