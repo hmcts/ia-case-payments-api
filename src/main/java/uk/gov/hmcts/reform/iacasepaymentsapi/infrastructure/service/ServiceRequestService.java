@@ -82,7 +82,7 @@ public class ServiceRequestService {
                 userAuth,
                 serviceAuth,
                 ServiceRequestRequest.builder()
-                    .callBackUrl(isAipJourney(asylumCase) ? callBackUrl : "")
+                    .callBackUrl(isAipJourney(asylumCase) ? null : callBackUrl)
                     .casePaymentRequest(
                         CasePaymentRequestDto.builder()
                             .action(PAYMENT_ACTION)
