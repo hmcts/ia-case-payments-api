@@ -189,4 +189,3 @@ auth:
   provider.service.client.baseUrl: ${S2S_URL:http://127.0.0.1:4502}
 ia:
   config.validator.secret: ${IA_CONFIG_VALIDATOR_SECRET:}
-  payment.debug.logs.enabled: ${ENABLE_DEBUG_PAYMENT_LOGS:false}

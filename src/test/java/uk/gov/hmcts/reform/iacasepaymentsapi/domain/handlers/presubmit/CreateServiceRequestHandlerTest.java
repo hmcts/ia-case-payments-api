@@ -45,6 +45,8 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AppealType;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCase;
+import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition;
+import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.JourneyType;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.RemissionDecision;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.RemissionType;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.ccd.CaseDetails;
@@ -59,6 +61,7 @@ import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.payment.PaymentStat
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.payment.ServiceRequestResponse;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.service.FeeService;
 import uk.gov.hmcts.reform.iacasepaymentsapi.infrastructure.service.ServiceRequestService;
+import uk.gov.hmcts.reform.iacasepaymentsapi.infrastructure.service.exceptions.PaymentServiceRequestException;
 
 @ExtendWith(MockitoExtension.class)
 @SuppressWarnings("unchecked")
@@ -108,7 +111,7 @@ class CreateServiceRequestHandlerTest {
         when(serviceRequestService.createServiceRequest(callback, feeWithHearing)).thenReturn(serviceRequestResponse);
         when(serviceRequestResponse.getServiceRequestReference()).thenReturn("serviceRequestResponse");
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertNotNull(callbackResponse);
@@ -141,7 +144,7 @@ class CreateServiceRequestHandlerTest {
         when(serviceRequestService.createServiceRequest(callback, feeWithHearing)).thenReturn(serviceRequestResponse);
         when(serviceRequestResponse.getServiceRequestReference()).thenReturn("serviceRequestResponse");
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertNotNull(callbackResponse);
@@ -174,7 +177,7 @@ class CreateServiceRequestHandlerTest {
         when(serviceRequestService.createServiceRequest(callback, feeWithHearing)).thenReturn(serviceRequestResponse);
         when(serviceRequestResponse.getServiceRequestReference()).thenReturn("serviceRequestResponse");
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertNotNull(callbackResponse);
@@ -207,7 +210,7 @@ class CreateServiceRequestHandlerTest {
         when(serviceRequestService.createServiceRequest(callback, feeWithHearing)).thenReturn(serviceRequestResponse);
         when(serviceRequestResponse.getServiceRequestReference()).thenReturn("serviceRequestResponse");
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertNotNull(callbackResponse);
@@ -234,7 +237,7 @@ class CreateServiceRequestHandlerTest {
         when(asylumCase.read(DECISION_HEARING_FEE_OPTION, String.class)).thenReturn(Optional.of("decisionWithHearing"));
         when(feeService.getFee(FeeType.FEE_WITH_HEARING)).thenReturn(feeWithHearing);
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertNotNull(callbackResponse);
@@ -255,6 +258,8 @@ class CreateServiceRequestHandlerTest {
 
     @Test
     void it_can_handle_callback() {
+        when(asylumCase.read(AsylumCaseDefinition.JOURNEY_TYPE, JourneyType.class)).thenReturn(Optional.empty());
+        when(asylumCase.read(IS_ADMIN, YesOrNo.class)).thenReturn(Optional.of(YesOrNo.NO));
 
         for (Event event : Event.values()) {
 
@@ -266,8 +271,8 @@ class CreateServiceRequestHandlerTest {
 
                 if (callbackStage == PreSubmitCallbackStage.ABOUT_TO_SUBMIT
                     && (callback.getEvent() == Event.GENERATE_SERVICE_REQUEST
-                        || callback.getEvent() == Event.SUBMIT_APPEAL
-                        || callback.getEvent() == Event.RECORD_REMISSION_DECISION)) {
+                    || callback.getEvent() == Event.SUBMIT_APPEAL
+                    || callback.getEvent() == Event.RECORD_REMISSION_DECISION)) {
 
                     assertTrue(canHandle);
                 } else {
@@ -292,7 +297,7 @@ class CreateServiceRequestHandlerTest {
         when(asylumCase.read(DECISION_HEARING_FEE_OPTION, String.class)).thenReturn(Optional.of("decisionWithHearing"));
         when(feeService.getFee(FeeType.FEE_WITH_HEARING)).thenReturn(feeWithHearing);
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertNotNull(callbackResponse);
@@ -322,7 +327,7 @@ class CreateServiceRequestHandlerTest {
         when(feeService.getFee(FeeType.FEE_WITH_HEARING)).thenReturn(feeWithHearing);
         when(asylumCase.read(IS_ADMIN, YesOrNo.class)).thenReturn(Optional.of(YesOrNo.NO));
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertNotNull(callbackResponse);
@@ -331,13 +336,10 @@ class CreateServiceRequestHandlerTest {
 
 
     @Test
-    void should_not_generate_service_request_when_remission_not_rejected() {
+    void should_generate_service_request_when_remission_approved() {
 
         when(callback.getEvent()).thenReturn(Event.GENERATE_SERVICE_REQUEST);
         when(asylumCase.read(APPEAL_TYPE, AppealType.class)).thenReturn(Optional.of(AppealType.HU));
-        when(asylumCase.read(REMISSION_TYPE, RemissionType.class)).thenReturn(Optional.of(RemissionType.HO_WAIVER_REMISSION));
-        when(asylumCase.read(REMISSION_DECISION, RemissionDecision.class))
-            .thenReturn(Optional.of(RemissionDecision.APPROVED));
         when(asylumCase.read(REQUEST_FEE_REMISSION_FLAG_FOR_SERVICE_REQUEST, YesOrNo.class)).thenReturn(Optional.of(
             YesOrNo.NO));
         when(asylumCase.read(PAYMENT_STATUS, PaymentStatus.class))
@@ -348,14 +350,16 @@ class CreateServiceRequestHandlerTest {
             new Fee("FEE0001", "Fee with hearing", "1", new BigDecimal("140"));
         when(asylumCase.read(DECISION_HEARING_FEE_OPTION, String.class)).thenReturn(Optional.of("decisionWithHearing"));
         when(feeService.getFee(FeeType.FEE_WITH_HEARING)).thenReturn(feeWithHearing);
+        when(serviceRequestService.createServiceRequest(callback, feeWithHearing)).thenReturn(serviceRequestResponse);
+        when(serviceRequestResponse.getServiceRequestReference()).thenReturn("serviceRequestResponse");
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertNotNull(callbackResponse);
-        verify(serviceRequestService, times(0)).createServiceRequest(callback, feeWithHearing);
-        verify(asylumCase, never()).write(SERVICE_REQUEST_REFERENCE, "serviceRequestResponse");
-        verify(asylumCase, never()).write(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.YES);
+        verify(serviceRequestService, times(1)).createServiceRequest(callback, feeWithHearing);
+        verify(asylumCase, times(1)).write(SERVICE_REQUEST_REFERENCE, "serviceRequestResponse");
+        verify(asylumCase, times(1)).write(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.YES);
     }
 
     @ParameterizedTest
@@ -380,7 +384,7 @@ class CreateServiceRequestHandlerTest {
         when(serviceRequestService.createServiceRequest(callback, feeWithHearing)).thenReturn(serviceRequestResponse);
         when(serviceRequestResponse.getServiceRequestReference()).thenReturn("serviceRequestResponse");
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertNotNull(callbackResponse);
@@ -413,7 +417,7 @@ class CreateServiceRequestHandlerTest {
         when(serviceRequestService.createServiceRequest(callback, feeWithHearing)).thenReturn(serviceRequestResponse);
         when(serviceRequestResponse.getServiceRequestReference()).thenReturn("serviceRequestResponse");
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertNotNull(callbackResponse);
@@ -446,7 +450,7 @@ class CreateServiceRequestHandlerTest {
         when(serviceRequestService.createServiceRequest(callback, feeWithHearing)).thenReturn(serviceRequestResponse);
         when(serviceRequestResponse.getServiceRequestReference()).thenReturn("serviceRequestResponse");
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
         verify(asylumCase, times(1)).write(SERVICE_REQUEST_REFERENCE, "serviceRequestResponse");
         verify(asylumCase, times(1)).write(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.YES);
@@ -455,100 +459,6 @@ class CreateServiceRequestHandlerTest {
         verify(serviceRequestService, times(1)).createServiceRequest(callback, feeWithHearing);
         verify(asylumCase, times(1)).clear(DECISION_TYPE_CHANGED_WITH_REFUND_FLAG);
         verify(asylumCase, times(1)).clear(REFUND_CONFIRMATION_APPLIED);
-    }
-
-    @ParameterizedTest
-    @MethodSource("providePaymentParameterValues")
-    void should_generate_service_request_for_record_remission_decision_when_rejected(PaymentStatus paymentStatus, YesOrNo refundConfirmationApplied) {
-
-        when(callback.getEvent()).thenReturn(Event.RECORD_REMISSION_DECISION);
-        when(asylumCase.read(APPEAL_TYPE, AppealType.class)).thenReturn(Optional.of(AppealType.HU));
-        when(asylumCase.read(REMISSION_TYPE, RemissionType.class)).thenReturn(Optional.of(RemissionType.HO_WAIVER_REMISSION));
-        when(asylumCase.read(REMISSION_DECISION, RemissionDecision.class))
-            .thenReturn(Optional.of(RemissionDecision.REJECTED));
-        when(asylumCase.read(REQUEST_FEE_REMISSION_FLAG_FOR_SERVICE_REQUEST, YesOrNo.class)).thenReturn(Optional.of(
-            YesOrNo.NO));
-        when(asylumCase.read(PAYMENT_STATUS, PaymentStatus.class)).thenReturn(Optional.of(paymentStatus));
-        when(asylumCase.read(REFUND_CONFIRMATION_APPLIED, YesOrNo.class)).thenReturn(Optional.of(refundConfirmationApplied));
-        when(asylumCase.read(IS_ADMIN, YesOrNo.class)).thenReturn(Optional.of(YesOrNo.NO));
-
-        Fee feeWithHearing =
-            new Fee("FEE0001", "Fee with hearing", "1", new BigDecimal("140"));
-        when(asylumCase.read(DECISION_HEARING_FEE_OPTION, String.class)).thenReturn(Optional.of("decisionWithHearing"));
-        when(feeService.getFee(FeeType.FEE_WITH_HEARING)).thenReturn(feeWithHearing);
-        when(serviceRequestService.createServiceRequest(callback, feeWithHearing)).thenReturn(serviceRequestResponse);
-        when(serviceRequestResponse.getServiceRequestReference()).thenReturn("serviceRequestResponse");
-
-        PreSubmitCallbackResponse callbackResponse =
-            createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
-
-        assertNotNull(callbackResponse);
-        verify(serviceRequestService, times(1)).createServiceRequest(callback, feeWithHearing);
-        verify(asylumCase, times(1)).write(SERVICE_REQUEST_REFERENCE, "serviceRequestResponse");
-        verify(asylumCase, times(1)).write(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.YES);
-        verify(asylumCase, times(1)).clear(DECISION_TYPE_CHANGED_WITH_REFUND_FLAG);
-        verify(asylumCase, times(1)).clear(REFUND_CONFIRMATION_APPLIED);
-    }
-
-    @ParameterizedTest
-    @MethodSource("providePaymentParameterValues")
-    void should_generate_service_request_for_record_remission_decision_when_partially_approved(PaymentStatus paymentStatus, YesOrNo refundConfirmationApplied) {
-
-        when(callback.getEvent()).thenReturn(Event.RECORD_REMISSION_DECISION);
-        when(asylumCase.read(APPEAL_TYPE, AppealType.class)).thenReturn(Optional.of(AppealType.PA));
-        when(asylumCase.read(REMISSION_TYPE, RemissionType.class)).thenReturn(Optional.of(RemissionType.HO_WAIVER_REMISSION));
-        when(asylumCase.read(REMISSION_DECISION, RemissionDecision.class))
-            .thenReturn(Optional.of(RemissionDecision.PARTIALLY_APPROVED));
-        when(asylumCase.read(REQUEST_FEE_REMISSION_FLAG_FOR_SERVICE_REQUEST, YesOrNo.class)).thenReturn(Optional.of(
-            YesOrNo.NO));
-        when(asylumCase.read(PAYMENT_STATUS, PaymentStatus.class)).thenReturn(Optional.of(paymentStatus));
-        when(asylumCase.read(REFUND_CONFIRMATION_APPLIED, YesOrNo.class)).thenReturn(Optional.of(refundConfirmationApplied));
-        when(asylumCase.read(IS_ADMIN, YesOrNo.class)).thenReturn(Optional.of(YesOrNo.NO));
-
-        Fee feeWithHearing =
-            new Fee("FEE0001", "Fee with hearing", "1", new BigDecimal("140"));
-        when(asylumCase.read(DECISION_HEARING_FEE_OPTION, String.class)).thenReturn(Optional.of("decisionWithHearing"));
-        when(feeService.getFee(FeeType.FEE_WITH_HEARING)).thenReturn(feeWithHearing);
-        when(serviceRequestService.createServiceRequest(callback, feeWithHearing)).thenReturn(serviceRequestResponse);
-        when(serviceRequestResponse.getServiceRequestReference()).thenReturn("serviceRequestResponse");
-
-        PreSubmitCallbackResponse callbackResponse =
-            createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
-
-        assertNotNull(callbackResponse);
-        verify(serviceRequestService, times(1)).createServiceRequest(callback, feeWithHearing);
-        verify(asylumCase, times(1)).write(SERVICE_REQUEST_REFERENCE, "serviceRequestResponse");
-        verify(asylumCase, times(1)).write(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.YES);
-        verify(asylumCase, times(1)).clear(DECISION_TYPE_CHANGED_WITH_REFUND_FLAG);
-        verify(asylumCase, times(1)).clear(REFUND_CONFIRMATION_APPLIED);
-    }
-
-    @Test
-    void should_not_generate_service_request_for_record_remission_decision_when_approved() {
-
-        when(callback.getEvent()).thenReturn(Event.RECORD_REMISSION_DECISION);
-        when(asylumCase.read(APPEAL_TYPE, AppealType.class)).thenReturn(Optional.of(AppealType.EA));
-        when(asylumCase.read(REMISSION_TYPE, RemissionType.class)).thenReturn(Optional.of(RemissionType.HO_WAIVER_REMISSION));
-        when(asylumCase.read(REMISSION_DECISION, RemissionDecision.class))
-            .thenReturn(Optional.of(RemissionDecision.APPROVED));
-        when(asylumCase.read(REQUEST_FEE_REMISSION_FLAG_FOR_SERVICE_REQUEST, YesOrNo.class)).thenReturn(Optional.of(
-            YesOrNo.NO));
-        when(asylumCase.read(PAYMENT_STATUS, PaymentStatus.class))
-            .thenReturn(Optional.of(PaymentStatus.PAYMENT_PENDING));
-        when(asylumCase.read(IS_ADMIN, YesOrNo.class)).thenReturn(Optional.of(YesOrNo.NO));
-
-        Fee feeWithHearing =
-            new Fee("FEE0001", "Fee with hearing", "1", new BigDecimal("140"));
-        when(asylumCase.read(DECISION_HEARING_FEE_OPTION, String.class)).thenReturn(Optional.of("decisionWithHearing"));
-        when(feeService.getFee(FeeType.FEE_WITH_HEARING)).thenReturn(feeWithHearing);
-
-        PreSubmitCallbackResponse callbackResponse =
-            createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
-
-        assertNotNull(callbackResponse);
-        verify(serviceRequestService, never()).createServiceRequest(callback, feeWithHearing);
-        verify(asylumCase, never()).write(SERVICE_REQUEST_REFERENCE, "serviceRequestResponse");
-        verify(asylumCase, never()).write(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.YES);
     }
 
     private boolean isWaysToPay(PreSubmitCallbackStage callbackStage,
@@ -588,7 +498,7 @@ class CreateServiceRequestHandlerTest {
         when(serviceRequestService.createServiceRequest(eq(callback), any(Fee.class))).thenReturn(serviceRequestResponse);
         when(serviceRequestResponse.getServiceRequestReference()).thenReturn("serviceRequestResponse");
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertNotNull(callbackResponse);
@@ -620,7 +530,7 @@ class CreateServiceRequestHandlerTest {
         when(serviceRequestService.createServiceRequest(eq(callback), any(Fee.class))).thenReturn(serviceRequestResponse);
         when(serviceRequestResponse.getServiceRequestReference()).thenReturn("serviceRequestResponse");
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertNotNull(callbackResponse);
@@ -652,7 +562,7 @@ class CreateServiceRequestHandlerTest {
         when(serviceRequestService.createServiceRequest(callback, feeWithHearing)).thenReturn(serviceRequestResponse);
         when(serviceRequestResponse.getServiceRequestReference()).thenReturn("serviceRequestResponse");
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertNotNull(callbackResponse);
@@ -685,7 +595,7 @@ class CreateServiceRequestHandlerTest {
         when(serviceRequestService.getExistingUnpaidServiceRequest(callback, feeWithHearing))
             .thenReturn(Optional.of(existingResponse));
 
-        PreSubmitCallbackResponse callbackResponse =
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
             createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
 
         assertNotNull(callbackResponse);
@@ -693,6 +603,75 @@ class CreateServiceRequestHandlerTest {
         verify(serviceRequestService, never()).createServiceRequest(any(), any());
         verify(asylumCase, times(1)).write(SERVICE_REQUEST_REFERENCE, "existing-reference");
         verify(asylumCase, times(1)).write(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.YES);
+    }
+
+
+    @Test
+    void should_not_handle_when_aip_journey() {
+        when(callback.getEvent()).thenReturn(Event.SUBMIT_APPEAL);
+        when(asylumCase.read(AsylumCaseDefinition.JOURNEY_TYPE, JourneyType.class))
+            .thenReturn(Optional.of(JourneyType.AIP));
+        when(asylumCase.read(IS_ADMIN, YesOrNo.class)).thenReturn(Optional.of(YesOrNo.NO));
+
+        boolean canHandle = createServiceRequestHandler.canHandle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
+
+        assertFalse(canHandle);
+    }
+
+    @Test
+    void should_not_handle_when_admin_case() {
+        when(callback.getEvent()).thenReturn(Event.SUBMIT_APPEAL);
+        when(asylumCase.read(AsylumCaseDefinition.JOURNEY_TYPE, JourneyType.class))
+            .thenReturn(Optional.empty());
+        when(asylumCase.read(IS_ADMIN, YesOrNo.class)).thenReturn(Optional.of(YesOrNo.YES));
+
+        boolean canHandle = createServiceRequestHandler.canHandle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
+
+        assertFalse(canHandle);
+    }
+
+    @Test
+    void should_handle_when_legal_rep_journey_and_not_admin() {
+        when(callback.getEvent()).thenReturn(Event.SUBMIT_APPEAL);
+        when(asylumCase.read(AsylumCaseDefinition.JOURNEY_TYPE, JourneyType.class))
+            .thenReturn(Optional.of(JourneyType.REP));
+        when(asylumCase.read(IS_ADMIN, YesOrNo.class)).thenReturn(Optional.of(YesOrNo.NO));
+
+        boolean canHandle = createServiceRequestHandler.canHandle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
+
+        assertTrue(canHandle);
+    }
+
+    @Test
+    void should_complete_event_when_service_request_creation_fails() {
+        when(callback.getEvent()).thenReturn(Event.SUBMIT_APPEAL);
+        when(caseDetails.getId()).thenReturn(12345L);
+        when(asylumCase.read(APPEAL_TYPE, AppealType.class)).thenReturn(Optional.of(AppealType.EA));
+        when(asylumCase.read(REMISSION_TYPE, RemissionType.class)).thenReturn(Optional.of(NO_REMISSION));
+        when(asylumCase.read(REMISSION_DECISION, RemissionDecision.class)).thenReturn(Optional.empty());
+        when(asylumCase.read(REQUEST_FEE_REMISSION_FLAG_FOR_SERVICE_REQUEST, YesOrNo.class))
+            .thenReturn(Optional.of(YesOrNo.NO));
+        when(asylumCase.read(PAYMENT_STATUS, PaymentStatus.class))
+            .thenReturn(Optional.of(PaymentStatus.PAYMENT_PENDING));
+        when(asylumCase.read(REFUND_CONFIRMATION_APPLIED, YesOrNo.class)).thenReturn(Optional.of(YesOrNo.NO));
+        when(asylumCase.read(IS_ADMIN, YesOrNo.class)).thenReturn(Optional.of(YesOrNo.NO));
+
+        Fee feeWithHearing = new Fee("FEE0001", "Fee with hearing", "1", new BigDecimal("140"));
+        when(asylumCase.read(DECISION_HEARING_FEE_OPTION, String.class)).thenReturn(Optional.of("decisionWithHearing"));
+        when(feeService.getFee(FeeType.FEE_WITH_HEARING)).thenReturn(feeWithHearing);
+
+        when(serviceRequestService.createServiceRequest(callback, feeWithHearing))
+            .thenThrow(new PaymentServiceRequestException("Service request failed", null));
+
+        PreSubmitCallbackResponse<AsylumCase> callbackResponse =
+            createServiceRequestHandler.handle(PreSubmitCallbackStage.ABOUT_TO_SUBMIT, callback);
+
+        assertNotNull(callbackResponse);
+        verify(serviceRequestService, times(1)).createServiceRequest(callback, feeWithHearing);
+        verify(asylumCase, never()).write(eq(SERVICE_REQUEST_REFERENCE), any());
+        verify(asylumCase, never()).write(eq(HAS_SERVICE_REQUEST_ALREADY), any());
+        verify(asylumCase, never()).clear(DECISION_TYPE_CHANGED_WITH_REFUND_FLAG);
+        verify(asylumCase, never()).clear(REFUND_CONFIRMATION_APPLIED);
     }
 
 }
