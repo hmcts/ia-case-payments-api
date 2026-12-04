@@ -82,7 +82,6 @@ public class PaymentAppealPreparer implements PreSubmitCallbackHandler<AsylumCas
 
         requireNonNull(callbackStage, "callbackStage must not be null");
         requireNonNull(callback, "callback must not be null");
-
         log.info("PaymentappealPreparer callbackStage {}, callback event {}",
                  callbackStage, callback.getEvent());
         return (callbackStage == PreSubmitCallbackStage.ABOUT_TO_START
