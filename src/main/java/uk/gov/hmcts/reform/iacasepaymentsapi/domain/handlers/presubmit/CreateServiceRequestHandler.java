@@ -55,9 +55,24 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
         requireNonNull(callbackStage, "callbackStage must not be null");
         requireNonNull(callback, "callback must not be null");
 
-        return callbackStage == PreSubmitCallbackStage.ABOUT_TO_SUBMIT
-            && Arrays.asList(Event.SUBMIT_APPEAL, Event.GENERATE_SERVICE_REQUEST)
-            .contains(callback.getEvent());
+        if (callbackStage != PreSubmitCallbackStage.ABOUT_TO_SUBMIT) {
+            return false;
+        }
+
+        Event event = callback.getEvent();
+
+        if (Arrays.asList(Event.SUBMIT_APPEAL, Event.GENERATE_SERVICE_REQUEST).contains(event)) {
+            return true;
+        }
+
+        if (Arrays.asList(Event.PAYMENT_APPEAL, Event.RECORD_REMISSION_DECISION).contains(event)) {
+            AsylumCase asylumCase = callback.getCaseDetails().getCaseData();
+            YesOrNo hasServiceRequestAlready = asylumCase.read(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.class)
+                .orElse(YesOrNo.NO);
+            return hasServiceRequestAlready != YesOrNo.YES;
+        }
+
+        return false;
     }
 
     @Override
@@ -104,20 +119,28 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
                 || asylumCase.read(REFUND_CONFIRMATION_APPLIED, YesOrNo.class).orElse(YesOrNo.NO).equals(YesOrNo.YES))
             && isAdmin != YesOrNo.YES) {
 
-            ServiceRequestResponse serviceRequestResponse = serviceRequestService
-                .getExistingUnpaidServiceRequest(callback, fee)
-                .orElseGet(() -> serviceRequestService.createServiceRequest(callback, fee));
+            try {
+                ServiceRequestResponse serviceRequestResponse = serviceRequestService
+                    .getExistingUnpaidServiceRequest(callback, fee)
+                    .orElseGet(() -> serviceRequestService.createServiceRequest(callback, fee));
 
-            asylumCase.write(SERVICE_REQUEST_REFERENCE, serviceRequestResponse.getServiceRequestReference());
-            asylumCase.write(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.YES);
-            //Resetting the flag after service request is made. To make another service request decision type need to
-            //be changed and 'refund' as fee tribunal action selected.
-            asylumCase.clear(DECISION_TYPE_CHANGED_WITH_REFUND_FLAG);
-            asylumCase.clear(REFUND_CONFIRMATION_APPLIED);
+                asylumCase.write(SERVICE_REQUEST_REFERENCE, serviceRequestResponse.getServiceRequestReference());
+                asylumCase.write(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.YES);
+                //Resetting the flag after service request is made. To make another service request decision type need to
+                //be changed and 'refund' as fee tribunal action selected.
+                asylumCase.clear(DECISION_TYPE_CHANGED_WITH_REFUND_FLAG);
+                asylumCase.clear(REFUND_CONFIRMATION_APPLIED);
+            } catch (Exception e) {
+                log.error("Failed to create service request for case reference: {}. "
+                    + "The event will continue without a service request. Error: {}",
+                    callback.getCaseDetails().getId(), e.getMessage());
+            }
         } else {
-            log.warn("Skipping Service Request creation for the appeal. case reference: {}, paymentStatus: {}, "
-                    + "requestFeeRemissionFlagForServiceRequest: {}", callback.getCaseDetails().getId(),
-                paymentStatus, requestFeeRemissionFlagForServiceRequest);
+            log.info("Skipping Service Request creation for the appeal as service request already exists. "
+                    + "case reference: {}, serviceRequestReference: {}, hasServiceRequest: {}",
+                     callback.getCaseDetails().getId(),
+                     asylumCase.read(SERVICE_REQUEST_REFERENCE, String.class).orElse(null),
+                     asylumCase.read(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.class).orElse(YesOrNo.NO));
         }
 
         return new PreSubmitCallbackResponse<>(asylumCase);
@@ -125,7 +148,12 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
 
     private boolean isWaysToPay(Callback<AsylumCase> callback) {
 
-        List<Event> waysToPayEvents = List.of(Event.SUBMIT_APPEAL, Event.GENERATE_SERVICE_REQUEST);
+        List<Event> waysToPayEvents = List.of(
+            Event.SUBMIT_APPEAL,
+            Event.GENERATE_SERVICE_REQUEST,
+            Event.PAYMENT_APPEAL,
+            Event.RECORD_REMISSION_DECISION
+        );
 
         return waysToPayEvents.contains(callback.getEvent())
             && isHuEaEuPa(callback.getCaseDetails().getCaseData());
