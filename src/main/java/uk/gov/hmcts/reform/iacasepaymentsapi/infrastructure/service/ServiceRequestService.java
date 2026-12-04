@@ -96,7 +96,7 @@ public class ServiceRequestService {
                     .build()
             );
             log.info(
-                "Payment Service Request API response for case reference {} - {}",
+                "Payment Service Request API response for case reference: {} - service request reference: {}",
                 ccdCaseReferenceNumber,
                 serviceRequestResponse != null ? serviceRequestResponse.getServiceRequestReference() : ""
             );
