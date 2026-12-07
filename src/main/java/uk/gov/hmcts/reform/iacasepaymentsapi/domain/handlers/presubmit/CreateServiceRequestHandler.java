@@ -62,23 +62,23 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
         }
 
         Event event = callback.getEvent();
+        AsylumCase asylumCase = callback.getCaseDetails().getCaseData();
+
+        if (isInternalCase(asylumCase)) {
+            return false;
+        }
 
         if (Arrays.asList(Event.SUBMIT_APPEAL, Event.GENERATE_SERVICE_REQUEST).contains(event)) {
             return true;
         }
 
         if (Arrays.asList(Event.PAYMENT_APPEAL, Event.RECORD_REMISSION_DECISION).contains(event)) {
-            AsylumCase asylumCase = callback.getCaseDetails().getCaseData();
             YesOrNo hasServiceRequestAlready = asylumCase.read(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.class)
                 .orElse(YesOrNo.NO);
             return hasServiceRequestAlready != YesOrNo.YES;
         }
 
         return false;
-        return callbackStage == PreSubmitCallbackStage.ABOUT_TO_SUBMIT
-            && Arrays.asList(Event.SUBMIT_APPEAL, Event.GENERATE_SERVICE_REQUEST, Event.RECORD_REMISSION_DECISION)
-            .contains(callback.getEvent())
-            && !isInternalCase(callback.getCaseDetails().getCaseData());
     }
 
     @Override
