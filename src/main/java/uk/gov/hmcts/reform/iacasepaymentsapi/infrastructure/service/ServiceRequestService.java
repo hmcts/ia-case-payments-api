@@ -71,7 +71,7 @@ public class ServiceRequestService {
         String serviceAuth = serviceAuthorization.generate();
 
         ServiceRequestResponse serviceRequestResponse;
-        log.info("Calling Payment Service Request API for case reference {}", ccdCaseReferenceNumber);
+        log.info("Calling Payments API to create Service Request for case reference {}", ccdCaseReferenceNumber);
         try {
             serviceRequestResponse = serviceRequestApi.createServiceRequest(
                 userAuth,
@@ -95,7 +95,7 @@ public class ServiceRequestService {
                     .build()
             );
             log.info(
-                "Payment Service Request API response for case reference: {} - service request reference: {}",
+                "Payments Service Request API response for case reference: {} - service request reference: {}",
                 ccdCaseReferenceNumber,
                 serviceRequestResponse != null ? serviceRequestResponse.getServiceRequestReference() : ""
             );

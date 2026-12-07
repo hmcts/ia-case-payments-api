@@ -127,7 +127,7 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
                           callback.getCaseDetails().getId(), callback.getEvent(), e.getMessage());
             }
         } else {
-            log.info("Skipping Service Request creation for the appeal as service request already exists. "
+            log.warn("Skipping Service Request creation for the appeal as service request already exists. "
                          + "case reference: {}, serviceRequestReference: {}, hasServiceRequest: {}",
                      callback.getCaseDetails().getId(),
                      asylumCase.read(SERVICE_REQUEST_REFERENCE, String.class).orElse(null),
