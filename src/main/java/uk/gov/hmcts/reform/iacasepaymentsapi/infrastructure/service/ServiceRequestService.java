@@ -71,7 +71,6 @@ public class ServiceRequestService {
         String serviceAuth = serviceAuthorization.generate();
 
         ServiceRequestResponse serviceRequestResponse;
-        // TODO: Delete logs
         log.info("Calling Payment Service Request API for case reference {}", ccdCaseReferenceNumber);
         try {
             serviceRequestResponse = serviceRequestApi.createServiceRequest(
@@ -125,7 +124,6 @@ public class ServiceRequestService {
 
         PaymentGroupsResponse existingPaymentGroups;
         try {
-            // TODO: Delete logs
             log.info("Calling Payment Service Request API - Get Payment Groups for case reference {}", ccdCaseReferenceNumber);
             existingPaymentGroups = serviceRequestApi.getServiceRequests(
                 userAuthorizationProvider.getAccessToken(),

@@ -14,8 +14,6 @@ import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDe
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.REFUND_CONFIRMATION_APPLIED;
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.REQUEST_FEE_REMISSION_FLAG_FOR_SERVICE_REQUEST;
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.SERVICE_REQUEST_REFERENCE;
-import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.ccd.field.YesOrNo.NO;
-import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.ccd.field.YesOrNo.YES;
 
 import java.util.Arrays;
 import java.util.List;
@@ -85,24 +83,15 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
 
         YesOrNo requestFeeRemissionFlagForServiceRequest =
             asylumCase.read(REQUEST_FEE_REMISSION_FLAG_FOR_SERVICE_REQUEST, YesOrNo.class)
-                .orElse(NO);
+            .orElse(YesOrNo.NO);
 
         PaymentStatus paymentStatus = asylumCase.read(PAYMENT_STATUS, PaymentStatus.class)
             .orElse(PaymentStatus.PAYMENT_PENDING);
 
-        // TODO: delete log
-        log.info("isWaysToPay: {}, requestFeeRemissionFlagForServiceRequest: {}, "
-                     + "paymentStatus: {}, CaseReference: {}",
-                 isWaysToPay(callback),
-                 requestFeeRemissionFlagForServiceRequest != YES,
-                 (paymentStatus != PaymentStatus.PAID
-                     || asylumCase.read(REFUND_CONFIRMATION_APPLIED, YesOrNo.class).orElse(NO).equals(YES)), callback.getCaseDetails().getId()
-        );
-
         if (isWaysToPay(callback)
-            && requestFeeRemissionFlagForServiceRequest != YES
+            && requestFeeRemissionFlagForServiceRequest != YesOrNo.YES
             && (paymentStatus != PaymentStatus.PAID
-            || asylumCase.read(REFUND_CONFIRMATION_APPLIED, YesOrNo.class).orElse(NO).equals(YES))) {
+            || asylumCase.read(REFUND_CONFIRMATION_APPLIED, YesOrNo.class).orElse(YesOrNo.NO).equals(YesOrNo.YES))) {
 
             try {
                 ServiceRequestResponse serviceRequestResponse = serviceRequestService
@@ -110,7 +99,7 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
                     .orElseGet(() -> serviceRequestService.createServiceRequest(callback, fee));
 
                 asylumCase.write(SERVICE_REQUEST_REFERENCE, serviceRequestResponse.getServiceRequestReference());
-                asylumCase.write(HAS_SERVICE_REQUEST_ALREADY, YES);
+                asylumCase.write(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.YES);
                 //Resetting the flag after service request is made. To make another service request decision type need to
                 //be changed and 'refund' as fee tribunal action selected.
                 asylumCase.clear(DECISION_TYPE_CHANGED_WITH_REFUND_FLAG);
@@ -125,7 +114,7 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
                          + "case reference: {}, serviceRequestReference: {}, hasServiceRequest: {}",
                      callback.getCaseDetails().getId(),
                      asylumCase.read(SERVICE_REQUEST_REFERENCE, String.class).orElse(null),
-                     asylumCase.read(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.class).orElse(NO));
+                     asylumCase.read(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.class).orElse(YesOrNo.NO));
         }
 
         return new PreSubmitCallbackResponse<>(asylumCase);
@@ -159,6 +148,6 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
     }
 
     private boolean isInternalCase(AsylumCase asylumCase) {
-        return (asylumCase.read(IS_ADMIN, YesOrNo.class)).orElse(NO) == YES;
+        return (asylumCase.read(IS_ADMIN, YesOrNo.class)).orElse(YesOrNo.NO) == YesOrNo.YES;
     }
 }
