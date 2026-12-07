@@ -74,9 +74,7 @@ public class ServiceRequestService {
         String serviceAuth = serviceAuthorization.generate();
 
         ServiceRequestResponse serviceRequestResponse;
-        // TODO: Delete logs
-        log.info("Calling Service Request API to create SR for case reference {}, journeyType: {}",
-                 ccdCaseReferenceNumber, asylumCase.read(JOURNEY_TYPE, JourneyType.class).orElse(null));
+        log.info("Calling Payment Service Request API for case reference {}", ccdCaseReferenceNumber);
         try {
             serviceRequestResponse = serviceRequestApi.createServiceRequest(
                 userAuth,
@@ -100,7 +98,7 @@ public class ServiceRequestService {
                     .build()
             );
             log.info(
-                "Payment Service Request API response for case reference {} - {}",
+                "Payment Service Request API response for case reference: {} - service request reference: {}",
                 ccdCaseReferenceNumber,
                 serviceRequestResponse != null ? serviceRequestResponse.getServiceRequestReference() : ""
             );
@@ -129,7 +127,6 @@ public class ServiceRequestService {
 
         PaymentGroupsResponse existingPaymentGroups;
         try {
-            // TODO: Delete logs
             log.info("Calling Payment Service Request API - Get Payment Groups for case reference {}", ccdCaseReferenceNumber);
             existingPaymentGroups = serviceRequestApi.getServiceRequests(
                 userAuthorizationProvider.getAccessToken(),

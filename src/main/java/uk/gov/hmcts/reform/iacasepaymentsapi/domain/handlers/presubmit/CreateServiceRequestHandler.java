@@ -9,6 +9,7 @@ import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDe
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.DECISION_TYPE_CHANGED_WITH_REFUND_FLAG;
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.HAS_SERVICE_REQUEST_ALREADY;
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.IS_ADMIN;
+import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.JOURNEY_TYPE;
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.PAYMENT_STATUS;
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.REFUND_CONFIRMATION_APPLIED;
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.REQUEST_FEE_REMISSION_FLAG_FOR_SERVICE_REQUEST;
@@ -21,6 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AppealType;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCase;
+import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.JourneyType;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.ccd.Event;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.ccd.callback.Callback;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.ccd.callback.PreSubmitCallbackResponse;
@@ -73,15 +75,17 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
         }
 
         return false;
+        return callbackStage == PreSubmitCallbackStage.ABOUT_TO_SUBMIT
+            && Arrays.asList(Event.SUBMIT_APPEAL, Event.GENERATE_SERVICE_REQUEST, Event.RECORD_REMISSION_DECISION)
+            .contains(callback.getEvent())
+            && !isInternalCase(callback.getCaseDetails().getCaseData());
     }
 
     @Override
     public PreSubmitCallbackResponse<AsylumCase> handle(
         PreSubmitCallbackStage callbackStage, Callback<AsylumCase> callback
     ) {
-        log.info("In handle callback CreateServiceRequestHandler for caseID: {}", callback.getCaseDetails().getId());
         if (!canHandle(callbackStage, callback)) {
-            log.info("Can not handle callbackStage: {}, Id: {}", callbackStage, callback.getCaseDetails().getId());
             throw new IllegalStateException("Cannot handle callback");
         }
 
@@ -96,28 +100,16 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
 
         YesOrNo requestFeeRemissionFlagForServiceRequest =
             asylumCase.read(REQUEST_FEE_REMISSION_FLAG_FOR_SERVICE_REQUEST, YesOrNo.class)
-                .orElse(YesOrNo.NO);
+            .orElse(YesOrNo.NO);
 
         PaymentStatus paymentStatus = asylumCase.read(PAYMENT_STATUS, PaymentStatus.class)
             .orElse(PaymentStatus.PAYMENT_PENDING);
-
-        YesOrNo isAdmin = asylumCase.read(IS_ADMIN, YesOrNo.class).orElse(YesOrNo.NO);
-
-        // TODO: delete log
-        log.info("isWaysToPay: {}, requestFeeRemissionFlagForServiceRequest: {}, "
-                + "paymentStatus: {}, isAdmin: {}, CaseReference: {}",
-            isWaysToPay(callback),
-            requestFeeRemissionFlagForServiceRequest != YesOrNo.YES,
-            (paymentStatus != PaymentStatus.PAID
-                || asylumCase.read(REFUND_CONFIRMATION_APPLIED, YesOrNo.class).orElse(YesOrNo.NO).equals(YesOrNo.YES)),
-            isAdmin, callback.getCaseDetails().getId()
-        );
 
         if (isWaysToPay(callback)
             && requestFeeRemissionFlagForServiceRequest != YesOrNo.YES
             && (paymentStatus != PaymentStatus.PAID
                 || asylumCase.read(REFUND_CONFIRMATION_APPLIED, YesOrNo.class).orElse(YesOrNo.NO).equals(YesOrNo.YES))
-            && isAdmin != YesOrNo.YES) {
+            && !isInternalCase(asylumCase)) {
 
             try {
                 ServiceRequestResponse serviceRequestResponse = serviceRequestService
@@ -132,12 +124,12 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
                 asylumCase.clear(REFUND_CONFIRMATION_APPLIED);
             } catch (Exception e) {
                 log.error("Failed to create service request for case reference: {}. "
-                    + "The event will continue without a service request. Error: {}",
-                    callback.getCaseDetails().getId(), e.getMessage());
+                              + "{} event will continue without a service request. Error: {}",
+                          callback.getCaseDetails().getId(), callback.getEvent(), e.getMessage());
             }
         } else {
             log.info("Skipping Service Request creation for the appeal as service request already exists. "
-                    + "case reference: {}, serviceRequestReference: {}, hasServiceRequest: {}",
+                         + "case reference: {}, serviceRequestReference: {}, hasServiceRequest: {}",
                      callback.getCaseDetails().getId(),
                      asylumCase.read(SERVICE_REQUEST_REFERENCE, String.class).orElse(null),
                      asylumCase.read(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.class).orElse(YesOrNo.NO));
@@ -168,4 +160,13 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
         return false;
     }
 
+    private boolean isAipJourney(AsylumCase asylumCase) {
+        return asylumCase.read(JOURNEY_TYPE, JourneyType.class)
+            .map(journeyType -> journeyType == JourneyType.AIP)
+            .orElse(false);
+    }
+
+    private boolean isInternalCase(AsylumCase asylumCase) {
+        return (asylumCase.read(IS_ADMIN, YesOrNo.class)).orElse(YesOrNo.NO) == YesOrNo.YES;
+    }
 }
