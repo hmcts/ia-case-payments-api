@@ -72,7 +72,7 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
             return true;
         }
 
-        if (Arrays.asList(Event.PAYMENT_APPEAL, Event.RECORD_REMISSION_DECISION).contains(event)) {
+        if (event == Event.RECORD_REMISSION_DECISION) {
             YesOrNo hasServiceRequestAlready = asylumCase.read(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.class)
                 .orElse(YesOrNo.NO);
             return hasServiceRequestAlready != YesOrNo.YES;
@@ -108,8 +108,7 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
         if (isWaysToPay(callback)
             && requestFeeRemissionFlagForServiceRequest != YesOrNo.YES
             && (paymentStatus != PaymentStatus.PAID
-                || asylumCase.read(REFUND_CONFIRMATION_APPLIED, YesOrNo.class).orElse(YesOrNo.NO).equals(YesOrNo.YES))
-            && !isInternalCase(asylumCase)) {
+            || asylumCase.read(REFUND_CONFIRMATION_APPLIED, YesOrNo.class).orElse(YesOrNo.NO).equals(YesOrNo.YES))) {
 
             try {
                 ServiceRequestResponse serviceRequestResponse = serviceRequestService
