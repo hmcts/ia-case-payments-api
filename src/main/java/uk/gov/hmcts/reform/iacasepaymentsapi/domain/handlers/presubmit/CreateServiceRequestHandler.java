@@ -57,11 +57,28 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
         requireNonNull(callbackStage, "callbackStage must not be null");
         requireNonNull(callback, "callback must not be null");
 
-        return callbackStage == PreSubmitCallbackStage.ABOUT_TO_SUBMIT
-            && Arrays.asList(Event.SUBMIT_APPEAL, Event.GENERATE_SERVICE_REQUEST, Event.RECORD_REMISSION_DECISION)
-            .contains(callback.getEvent())
-            && !isAipJourney(callback.getCaseDetails().getCaseData())
-            && !isInternalCase(callback.getCaseDetails().getCaseData());
+        if (callbackStage != PreSubmitCallbackStage.ABOUT_TO_SUBMIT) {
+            return false;
+        }
+
+        Event event = callback.getEvent();
+        AsylumCase asylumCase = callback.getCaseDetails().getCaseData();
+
+        if (isAipJourney(asylumCase) || isInternalCase(asylumCase)) {
+            return false;
+        }
+
+        if (Arrays.asList(Event.SUBMIT_APPEAL, Event.GENERATE_SERVICE_REQUEST).contains(event)) {
+            return true;
+        }
+
+        if (event == Event.RECORD_REMISSION_DECISION) {
+            YesOrNo hasServiceRequestAlready = asylumCase.read(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.class)
+                .orElse(YesOrNo.NO);
+            return hasServiceRequestAlready != YesOrNo.YES;
+        }
+
+        return false;
     }
 
     @Override
