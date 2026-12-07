@@ -186,7 +186,7 @@ public class PaymentAppealPreparer implements PreSubmitCallbackHandler<AsylumCas
 
     private boolean isLegalRepJourney(AsylumCase asylumCase) {
         return asylumCase.read(JOURNEY_TYPE, JourneyType.class)
-            .map(journey -> journey != JourneyType.AIP)
+            .map(journey -> journey == JourneyType.REP)
             .orElse(true);
     }
 
