@@ -170,4 +170,5 @@ public class ServiceRequestService {
         return paymentGroup.getFees().stream()
             .anyMatch(feeDto -> fee.getCode().equals(feeDto.getCode()));
     }
+
 }
