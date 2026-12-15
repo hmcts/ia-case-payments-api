@@ -130,8 +130,11 @@ security:
   roleEventAccess:
     citizen:
       - "startAppeal"
+      - "submitAppeal"
       - "editAppeal"
       - "paymentAppeal"
+      - "payForAppeal"
+      - "generateServiceRequest"
     caseworker-ia-legalrep-solicitor:
       - "startAppeal"
       - "submitAppeal"

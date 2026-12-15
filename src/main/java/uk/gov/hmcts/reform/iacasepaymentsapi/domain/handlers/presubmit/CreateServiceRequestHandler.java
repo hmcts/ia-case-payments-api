@@ -9,7 +9,6 @@ import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDe
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.DECISION_TYPE_CHANGED_WITH_REFUND_FLAG;
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.HAS_SERVICE_REQUEST_ALREADY;
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.IS_ADMIN;
-import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.JOURNEY_TYPE;
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.PAYMENT_STATUS;
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.REFUND_CONFIRMATION_APPLIED;
 import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.REQUEST_FEE_REMISSION_FLAG_FOR_SERVICE_REQUEST;
@@ -22,7 +21,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AppealType;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCase;
-import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.JourneyType;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.ccd.Event;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.ccd.callback.Callback;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.ccd.callback.PreSubmitCallbackResponse;
@@ -64,7 +62,7 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
         Event event = callback.getEvent();
         AsylumCase asylumCase = callback.getCaseDetails().getCaseData();
 
-        if (isAipJourney(asylumCase) || isInternalCase(asylumCase)) {
+        if (isInternalCase(asylumCase)) {
             return false;
         }
 
@@ -72,7 +70,7 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
             return true;
         }
 
-        if (event == Event.RECORD_REMISSION_DECISION) {
+        if (Arrays.asList(Event.PAYMENT_APPEAL, Event.RECORD_REMISSION_DECISION).contains(event)) {
             YesOrNo hasServiceRequestAlready = asylumCase.read(HAS_SERVICE_REQUEST_ALREADY, YesOrNo.class)
                 .orElse(YesOrNo.NO);
             return hasServiceRequestAlready != YesOrNo.YES;
@@ -142,6 +140,7 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
         List<Event> waysToPayEvents = List.of(
             Event.SUBMIT_APPEAL,
             Event.GENERATE_SERVICE_REQUEST,
+            Event.PAYMENT_APPEAL,
             Event.RECORD_REMISSION_DECISION
         );
 
@@ -156,12 +155,6 @@ public class CreateServiceRequestHandler implements PreSubmitCallbackHandler<Asy
             return List.of(HU, EA, EU, PA).contains(appealType);
         }
         return false;
-    }
-
-    private boolean isAipJourney(AsylumCase asylumCase) {
-        return asylumCase.read(JOURNEY_TYPE, JourneyType.class)
-            .map(journeyType -> journeyType == JourneyType.AIP)
-            .orElse(false);
     }
 
     private boolean isInternalCase(AsylumCase asylumCase) {

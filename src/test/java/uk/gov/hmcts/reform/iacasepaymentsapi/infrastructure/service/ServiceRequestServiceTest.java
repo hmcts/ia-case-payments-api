@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition.JOURNEY_TYPE;
 
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -28,6 +29,7 @@ import org.mockito.quality.Strictness;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCase;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.AsylumCaseDefinition;
+import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.JourneyType;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.ccd.CaseDetails;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.ccd.callback.Callback;
 import uk.gov.hmcts.reform.iacasepaymentsapi.domain.entities.fee.Fee;
@@ -109,7 +111,7 @@ class ServiceRequestServiceTest {
     }
 
     @Test
-    void should_create_request_for_service_request_and_get_response_for_service_request() {
+    void should_create_request_for_service_request_and_get_response_for_non_aip_journey() {
         when(callback.getCaseDetails()).thenReturn(caseDetails);
         when(caseDetails.getCaseData()).thenReturn(asylumCase);
         when(asylumCase.read(AsylumCaseDefinition.APPELLANT_GIVEN_NAMES, String.class))
@@ -118,6 +120,8 @@ class ServiceRequestServiceTest {
             .thenReturn(Optional.of(APPEAL_REFERENCE_NUMBER));
         when(asylumCase.read(AsylumCaseDefinition.APPELLANT_FAMILY_NAME, String.class))
             .thenReturn(Optional.of(APPELLANT_FAMILY_NAMES));
+        when(asylumCase.read(JOURNEY_TYPE, JourneyType.class))
+            .thenReturn(Optional.of(JourneyType.REP));
         when(caseDetails.getId()).thenReturn(CASE_ID);
 
         when(systemTokenGenerator.generate()).thenReturn(token);
@@ -137,7 +141,7 @@ class ServiceRequestServiceTest {
         assertEquals("Bearer serviceToken", serviceTokenCaptor.getValue());
 
         ServiceRequestRequest actual = serviceRequestRequestArgumentCaptor.getValue();
-        assertEquals("some-callback-url", actual.getCallBackUrl());
+        assertEquals(CALLBACK_URL, actual.getCallBackUrl());
         assertEquals("payment", actual.getCasePaymentRequest().getAction());
         assertEquals("Name Surname", actual.getCasePaymentRequest().getResponsibleParty());
         assertEquals("EA/00001/01", actual.getCaseReference());
@@ -146,6 +150,70 @@ class ServiceRequestServiceTest {
         assertEquals("some-code", actual.getFees()[0].getCode());
         assertEquals(1, actual.getFees()[0].getVolume());
         assertEquals(80, actual.getFees()[0].getCalculatedAmount().intValue());
+    }
+
+    @Test
+    void should_create_request_for_service_request_with_callback_url_for_aip_journey() {
+        when(callback.getCaseDetails()).thenReturn(caseDetails);
+        when(caseDetails.getCaseData()).thenReturn(asylumCase);
+        when(asylumCase.read(AsylumCaseDefinition.APPELLANT_GIVEN_NAMES, String.class))
+            .thenReturn(Optional.of(APPELLANT_GIVEN_NAMES));
+        when(asylumCase.read(AsylumCaseDefinition.APPEAL_REFERENCE_NUMBER, String.class))
+            .thenReturn(Optional.of(APPEAL_REFERENCE_NUMBER));
+        when(asylumCase.read(AsylumCaseDefinition.APPELLANT_FAMILY_NAME, String.class))
+            .thenReturn(Optional.of(APPELLANT_FAMILY_NAMES));
+        when(asylumCase.read(JOURNEY_TYPE, JourneyType.class))
+            .thenReturn(Optional.of(JourneyType.AIP));
+        when(caseDetails.getId()).thenReturn(CASE_ID);
+
+        when(systemTokenGenerator.generate()).thenReturn(token);
+        when(serviceAuthorization.generate()).thenReturn(serviceToken);
+        ServiceRequestResponse expectedResponse = ServiceRequestResponse.builder().serviceRequestReference("1234").build();
+        when(serviceRequestApi.createServiceRequest(eq(token), eq(serviceToken), any(ServiceRequestRequest.class)))
+            .thenReturn(expectedResponse);
+
+        ServiceRequestResponse actualResponse = serviceRequestService.createServiceRequest(callback, fee);
+
+        assertEquals(expectedResponse, actualResponse);
+        verify(serviceRequestApi, times(1)).createServiceRequest(tokenCaptor.capture(),
+                                                                 serviceTokenCaptor.capture(),
+                                                                 serviceRequestRequestArgumentCaptor.capture());
+
+        ServiceRequestRequest actual = serviceRequestRequestArgumentCaptor.getValue();
+        assertEquals(CALLBACK_URL, actual.getCallBackUrl());
+        assertEquals("payment", actual.getCasePaymentRequest().getAction());
+        assertEquals("Name Surname", actual.getCasePaymentRequest().getResponsibleParty());
+    }
+
+    @Test
+    void should_create_request_with_callback_url_when_journey_type_not_set() {
+        when(callback.getCaseDetails()).thenReturn(caseDetails);
+        when(caseDetails.getCaseData()).thenReturn(asylumCase);
+        when(asylumCase.read(AsylumCaseDefinition.APPELLANT_GIVEN_NAMES, String.class))
+            .thenReturn(Optional.of(APPELLANT_GIVEN_NAMES));
+        when(asylumCase.read(AsylumCaseDefinition.APPEAL_REFERENCE_NUMBER, String.class))
+            .thenReturn(Optional.of(APPEAL_REFERENCE_NUMBER));
+        when(asylumCase.read(AsylumCaseDefinition.APPELLANT_FAMILY_NAME, String.class))
+            .thenReturn(Optional.of(APPELLANT_FAMILY_NAMES));
+        when(asylumCase.read(JOURNEY_TYPE, JourneyType.class))
+            .thenReturn(Optional.empty());
+        when(caseDetails.getId()).thenReturn(CASE_ID);
+
+        when(systemTokenGenerator.generate()).thenReturn(token);
+        when(serviceAuthorization.generate()).thenReturn(serviceToken);
+        ServiceRequestResponse expectedResponse = ServiceRequestResponse.builder().serviceRequestReference("1234").build();
+        when(serviceRequestApi.createServiceRequest(eq(token), eq(serviceToken), any(ServiceRequestRequest.class)))
+            .thenReturn(expectedResponse);
+
+        ServiceRequestResponse actualResponse = serviceRequestService.createServiceRequest(callback, fee);
+
+        assertEquals(expectedResponse, actualResponse);
+        verify(serviceRequestApi, times(1)).createServiceRequest(tokenCaptor.capture(),
+                                                                 serviceTokenCaptor.capture(),
+                                                                 serviceRequestRequestArgumentCaptor.capture());
+
+        ServiceRequestRequest actual = serviceRequestRequestArgumentCaptor.getValue();
+        assertEquals(CALLBACK_URL, actual.getCallBackUrl());
     }
 
     @Test
